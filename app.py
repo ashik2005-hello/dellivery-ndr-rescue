@@ -92,7 +92,8 @@ def mask(text):
         return "[Address details masked]"
     text = re.sub(r"(?i)\b(my name is|name:|नाम है)\s+[^,.!?]+", r"\1 [name]", text)
     text = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[email]", text)
-    text = re.sub(r"(?<!\w)\+?\d[\d ()-]{7,}\d(?!\w)", "[number]", text)
+    # Count digits so ISO dates remain visible while phone numbers stay masked.
+    text = re.sub(r"(?<!\w)\+?(?:\d[\s()-]*){9,14}\d(?!\w)", "[number]", text)
     return text[:2000]
 
 
