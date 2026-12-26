@@ -1,0 +1,12 @@
+{
+  "default": {
+    "tone": "concise, polite, helpful",
+    "languages": ["en", "hinglish", "hi", "ta"],
+    "allowed_actions": ["reattempt", "address_update", "prepaid", "rto"]
+  },
+  "Wakefit": {
+    "tone": "warm and concise",
+    "languages": ["en", "hinglish", "hi", "ta"],
+    "allowed_actions": ["reattempt", "address_update", "prepaid", "rto"]
+  }
+}
