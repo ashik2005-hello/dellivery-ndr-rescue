@@ -2,6 +2,34 @@
 
 A runnable last-mile rescue pilot with a WhatsApp-style web customer channel, an operations console and a Dellivery TMS adapter. The agent uses a local multilingual policy engine for English, Hinglish, Hindi and Tamil. It does not send customer data to an external language model.
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, data model and trade-offs.
+
+## Demo access and feature status
+
+The demo opens directly into the operations console. There are no application login accounts or test passwords. Select a synthetic shipment and use its customer chat to try a reschedule, address update, prepaid switch, return or STOP.
+
+| Feature | Status |
+| --- | --- |
+| Multilingual chat, confirmations and opt-out | Implemented |
+| TMS polling, pincode checks and idempotent write-back | Implemented and sandbox tested |
+| Ops queue, timeline, takeover and metrics | Implemented |
+| Brand policies and sync status | Implemented |
+| Real WhatsApp delivery, voice calls and final-delivery attribution | Outside the pilot |
+
+## AI usage log
+
+Codex assisted with implementation, UI design, tests, documentation and repository publication from the supplied brief. The implementation uses a local rule-based conversation policy at runtime. The submitter should review the code and be prepared to explain the decisions and limitations.
+
+## Environment example
+
+See [`.env.example`](.env.example) for launch variables. The application reads process environment variables directly. Set them in your shell or hosting dashboard before starting the service.
+
+## Public demo deployment
+
+The included `render.yaml` describes a free Render web service in synthetic demo mode. Connect this repository as a Blueprint in Render and deploy it. The free service can spin down after 15 minutes of inactivity, and its local SQLite data resets on restart or redeploy. A paid persistent instance is needed for durable state and always-on operation. Keep the chosen service active through the submission review period.
+
+After deployment, open the public URL in a private browser window and test a chat. Do not use a real sandbox key for the public demo.
+
 ## Run locally
 
 Requires Python 3.11 or newer. No third-party packages are needed.

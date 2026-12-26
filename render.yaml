@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: dellivery-ndr-rescue-demo
+    runtime: python
+    plan: free
+    buildCommand: python --version
+    startCommand: python app.py
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "1"
+      - key: ENABLE_EVAL_HOOKS
+        value: "0"
+      - key: DB_PATH
+        value: /tmp/rescue.sqlite3
