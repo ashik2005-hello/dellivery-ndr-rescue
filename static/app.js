@@ -147,16 +147,98 @@ $('search').oninput=()=>{limitPages=1;clearTimeout(searchTimer);searchTimer=setT
 for (const id of ['status','brand','reason']) $(id).onchange=()=>{limitPages=1;refresh();};
 $('more').onclick=()=>{limitPages++;refresh();};
 $('refresh').onclick=refresh;
-async function info(which) {
-  const box=$('infoView'); box.replaceChildren();
-  const title=el('div','heading');const h=el('div');h.append(el('div','eyebrow','WORKSPACE SETTINGS'),el('h1','',which==='brands'?'Brand policies':'Integration'));title.append(h);box.append(title);
-  const card=el('div','info-card');box.append(card);
-  if (which==='brands') {
-    card.append(el('h2','','Conversation policy'),el('p','','Brand policies control allowed actions and preferred languages. Edit brands.json and restart the service to apply changes.'));
-    try {const cfg=await api('/api/policies');card.append(el('pre','',JSON.stringify(cfg,null,2)));}catch(e){error(e.message);}
-  } else {
-    card.append(el('h2','','Dellivery TMS'),el('p','','The rescue worker polls the open NDR feed, checks pincodes and sends idempotent write-backs. The customer channel is a local WhatsApp-style simulator.'),el('p','','Configure TMS_API_KEY and DEMO_MODE=0 to connect a sandbox tenant. The integration guide is in README.md.'));
+const languageNames={en:'English',hinglish:'Hinglish',hi:'Hindi',ta:'Tamil'};
+const actionNames={reattempt:'Reschedule',address_update:'Address update',prepaid:'Prepaid switch',rto:'Return to sender'};
+let policyBrand='default';
+function settingsHeading(name,description) {
+  const box=$('infoView');box.replaceChildren();
+  const title=el('div','heading'),h=el('div');
+  h.append(el('div','eyebrow','WORKSPACE SETTINGS'),el('h1','',name),el('p','',description));
+  title.append(h);box.append(title);return box;
+}
+function choiceGroup(title,values,names,checked) {
+  const group=el('fieldset','setting-group');group.append(el('legend','',title));
+  values.forEach(value=>{
+    const label=el('label','choice'),input=el('input');input.type='checkbox';input.value=value;
+    input.checked=checked.includes(value);label.append(input,el('span','',names[value]||value));group.append(label);
+  });
+  return group;
+}
+async function showBrands() {
+  const data=await api('/api/policy-settings');
+  if(view!=='brands')return;
+  const box=settingsHeading('Brand policies','Manage conversation preferences for each brand.');
+  const card=el('div','info-card settings-card');box.append(card);
+  const label=el('label','setting-label','Brand'),select=el('select','setting-select');
+  const brands=['default',...data.brands.filter(b=>b!=='default')];
+  if(!brands.includes(policyBrand))policyBrand='default';
+  brands.forEach(b=>{const opt=el('option','',b==='default'?'Default policy':b);opt.value=b;select.append(opt);});
+  select.value=policyBrand;label.append(select);card.append(label);
+  const form=el('form','settings-form');card.append(form);
+  function draw() {
+    form.replaceChildren();
+    const brand=select.value;policyBrand=brand;
+    const cfg=data.policies[brand]||data.policies.default||{tone:data.tones[0],languages:data.languages,allowed_actions:data.actions};
+    const source=data.overrides.includes(brand)?'Saved override':data.policies[brand]?'Configured policy':'Uses default policy';
+    form.append(el('span','policy-badge',source));
+    const toneLabel=el('label','setting-label','Tone'),tone=el('select','setting-select');
+    [...new Set([...data.tones,cfg.tone])].forEach(t=>{const opt=el('option','',t);opt.value=t;tone.append(opt);});
+    tone.value=cfg.tone;toneLabel.append(tone);form.append(toneLabel);
+    const langs=choiceGroup('Supported languages',data.languages,languageNames,cfg.languages||data.languages);
+    const actions=choiceGroup('Allowed actions',data.actions,actionNames,cfg.allowed_actions||data.actions);
+    form.append(langs,actions);
+    const buttons=el('div','setting-buttons'),save=el('button','primary','Save changes');
+    save.type='submit';buttons.append(save);
+    if(data.overrides.includes(brand)){
+      const reset=el('button','outline','Reset override');reset.type='button';
+      reset.onclick=async()=>{try{await api('/api/policies/reset',{brand});await showBrands();error('Policy override reset.');}catch(e){error(e.message);}};
+      buttons.append(reset);
+    }
+    form.append(buttons);
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const checked=g=>[...g.querySelectorAll('input:checked')].map(x=>x.value);
+      const languages=checked(langs);
+      if(!languages.length){error('Choose at least one language.');return;}
+      save.disabled=true;
+      try{await api('/api/policies',{brand,policy:{tone:tone.value,languages,allowed_actions:checked(actions)}});
+        await showBrands();error('Policy saved.');
+      }catch(e){error(e.message);save.disabled=false;}
+    };
   }
+  select.onchange=draw;draw();
+  box.append(el('p','settings-note','Actions and languages apply to subsequent messages. Tone applies to new conversation greetings. STOP remains available for every policy.'));
+}
+function dateLabel(value) {return value?new Date(value*1000).toLocaleString():'—';}
+async function showIntegration() {
+  const d=await api('/api/integration');
+  if(view!=='integration')return;
+  const box=settingsHeading('Integration','Monitor the TMS connection, sync and write-backs.');
+  const card=el('div','info-card settings-card'),head=el('div','setting-header');
+  head.append(el('h2','','Dellivery TMS'));
+  const refresh=el('button','outline','Refresh');refresh.onclick=()=>showIntegration().catch(e=>error(e.message));
+  head.append(refresh);card.append(head);box.append(card);
+  const state=d.mode==='demo'?'Demo simulator':!d.configured?'Not configured':
+    ({connected:'Connected',syncing:'Syncing',error:'Sync failed',waiting:'Waiting for first sync',stopped:'Stopped'})[d.sync.state]||'Waiting';
+  const badge=el('span','connection-badge '+(state==='Connected'?'connected':state==='Sync failed'?'failed':''),state);
+  card.append(badge);
+  const grid=el('div','status-grid');
+  const fields=[['Environment',d.mode==='demo'?'Demo':'Sandbox'],['Last successful full sync',dateLabel(d.sync.last_success)],
+    ['Last sync started',dateLabel(d.sync.last_started)],['Last sync failure',dateLabel(d.sync.last_failure)],
+    ['Events in current / last scan',d.sync.events_seen],['Pages in current / last scan',d.sync.pages_seen],
+    ['Local conversations',d.conversations],['Customer channel',d.channel]];
+  fields.forEach(([k,v])=>{const item=el('div','status-item');item.append(el('span','',k),el('strong','',v));grid.append(item);});
+  card.append(grid,el('h3','','Write-back queue'));
+  const writes=el('div','status-grid');
+  [['Completed',d.writes.done],['Pending',d.writes.pending],['Failed',d.writes.failed]].forEach(([k,v])=>{
+    const item=el('div','status-item');item.append(el('span','',k),el('strong','',v));writes.append(item);
+  });
+  card.append(writes);
+  box.append(el('p','settings-note','Sync status reflects this server session. A connection is confirmed after a full successful scan. Configure TMS_API_KEY and DEMO_MODE=0 in the launch environment for sandbox mode.'));
+}
+async function info(which) {
+  try {if(which==='brands')await showBrands();else await showIntegration();}
+  catch(e){error(e.message);}
 }
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{
   view=b.dataset.view;
@@ -168,3 +250,4 @@ document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{
   if(main)refresh();else info(view);
 });
 refresh();setInterval(()=>{if(view==='overview'||view==='conversations')refresh();},5000);
+setInterval(()=>{if(view==='integration')showIntegration().catch(e=>error(e.message));},15000);
