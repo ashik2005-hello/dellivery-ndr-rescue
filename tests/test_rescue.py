@@ -146,6 +146,10 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(summary["writes"]["done"], 0)
         self.assertNotIn("api_key", summary)
 
+    def test_confirmation_date_remains_visible(self):
+        self.assertIn("2026-12-28", self.app.mask("Please confirm: 2026-12-28 · morning"))
+        self.assertNotIn("9876543210", self.app.mask("Call 9876543210"))
+
 
 if __name__ == "__main__":
     unittest.main()
