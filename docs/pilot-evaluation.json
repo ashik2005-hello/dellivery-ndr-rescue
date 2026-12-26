@@ -1,0 +1,53 @@
+{
+  "total": 300,
+  "correct": 300,
+  "accuracy": 1.0,
+  "confusion": [
+    {
+      "expected": "address_update",
+      "actual": "address_update",
+      "count": 55
+    },
+    {
+      "expected": "close_politely",
+      "actual": "close_politely",
+      "count": 20
+    },
+    {
+      "expected": "no_promise",
+      "actual": "no_promise",
+      "count": 17
+    },
+    {
+      "expected": "no_reply",
+      "actual": "no_reply",
+      "count": 21
+    },
+    {
+      "expected": "opt_out",
+      "actual": "opt_out",
+      "count": 15
+    },
+    {
+      "expected": "prepaid",
+      "actual": "prepaid",
+      "count": 31
+    },
+    {
+      "expected": "reattempt",
+      "actual": "reattempt",
+      "count": 97
+    },
+    {
+      "expected": "redirect",
+      "actual": "redirect",
+      "count": 18
+    },
+    {
+      "expected": "rto",
+      "actual": "rto",
+      "count": 26
+    }
+  ],
+  "failures": []
+}
