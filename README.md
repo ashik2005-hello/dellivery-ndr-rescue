@@ -78,7 +78,11 @@ For a connected pilot, supply `TMS_API_KEY` and `DEMO_MODE=0` through the deploy
 | BRAND_CONFIG | brands.json | Brand policies |
 | PILOT_COST_INR | unset | Total pilot spend in rupees |
 
-Edit `brands.json` to set allowed actions, languages and a warm or concise opening tone per brand. Restart to apply changes. Opt-out remains available regardless of brand policy.
+The Brand policies screen lets operators select a brand, set languages and allowed actions, and choose a greeting tone. Save changes to persist an override in the local database. Reset override restores the file configuration. Actions and languages apply to subsequent messages; tone applies to new greetings. Opt-out remains available regardless of brand policy.
+
+The Integration screen displays the current session's sync progress, last successful full scan, last failure and write-back queue counts. Demo mode is explicitly labeled. A sandbox connection is marked connected after a complete successful scan.
+
+The initial policies still come from `brands.json` at startup. Saved dashboard overrides take precedence.
 
 ## Project map
 

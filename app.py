@@ -22,7 +22,14 @@ DEMO = os.environ.get("DEMO_MODE", "1" if not os.environ.get("TMS_API_KEY") else
 LOCKS = {}
 LOCK_GUARD = threading.Lock()
 STOP = threading.Event()
+POLICY_LOCK = threading.RLock()
+POLICY_OVERRIDES = {}
+SYNC_LOCK = threading.Lock()
+SYNC = {"state": "waiting", "last_started": None, "last_success": None,
+        "last_failure": None, "events_seen": 0, "pages_seen": 0}
 DEFAULT_ACTIONS = ["reattempt", "address_update", "prepaid", "rto"]
+LANGUAGES = ["en", "hinglish", "hi", "ta"]
+TONES = ["concise, polite, helpful", "warm and concise", "formal and concise"]
 CONFIG_PATH = os.environ.get("BRAND_CONFIG", str(ROOT / "brands.json"))
 try:
     CONFIG = json.loads(Path(CONFIG_PATH).read_text(encoding="utf-8"))
@@ -62,9 +69,15 @@ def init():
           id TEXT PRIMARY KEY, awb TEXT NOT NULL, action TEXT NOT NULL, payload TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS optouts (
           tenant TEXT NOT NULL, customer_ref TEXT NOT NULL, PRIMARY KEY(tenant,customer_ref));
+        CREATE TABLE IF NOT EXISTS policy_overrides (
+          brand TEXT PRIMARY KEY, policy TEXT NOT NULL);
         """)
         if "customer_ref" not in {x["name"] for x in c.execute("PRAGMA table_info(conversations)")}:
             c.execute("ALTER TABLE conversations ADD COLUMN customer_ref TEXT")
+        saved = {x["brand"]: json.loads(x["policy"]) for x in c.execute("SELECT * FROM policy_overrides")}
+    with POLICY_LOCK:
+        POLICY_OVERRIDES.clear()
+        POLICY_OVERRIDES.update(saved)
 
 
 def lock_for(key):
@@ -111,9 +124,50 @@ def client(key):
     return DemoTMS() if key == "demo" else TMS(key, os.environ.get("TMS_BASE", "https://d2fx6o52qv8n2b.cloudfront.net"))
 
 
+def policies():
+    with POLICY_LOCK:
+        return {**CONFIG, **POLICY_OVERRIDES}
+
+
 def brand_config(brand):
-    cfg = CONFIG.get(brand, CONFIG.get("default", {}))
+    current = policies()
+    cfg = current.get(brand, current.get("default", {}))
     return cfg.get("allowed_actions", DEFAULT_ACTIONS), cfg
+
+
+def policy_settings():
+    with db() as c:
+        brands = [x[0] for x in c.execute("SELECT DISTINCT brand FROM conversations WHERE brand<>''")]
+    with POLICY_LOCK:
+        current = policies()
+        return {"policies": current, "brands": sorted(set(brands) | set(current)),
+                "overrides": sorted(POLICY_OVERRIDES), "languages": LANGUAGES,
+                "actions": DEFAULT_ACTIONS, "tones": TONES}
+
+
+def save_policy(brand, policy=None):
+    if not isinstance(brand, str) or not re.fullmatch(r"[\w .&-]{1,80}", brand) or not brand.strip():
+        raise ValueError("Invalid brand")
+    if policy is not None:
+        if not isinstance(policy, dict) or policy.get("tone") not in TONES:
+            raise ValueError("Invalid tone")
+        for field, choices in (("languages", LANGUAGES), ("allowed_actions", DEFAULT_ACTIONS)):
+            values = policy.get(field)
+            if not isinstance(values, list) or any(not isinstance(v, str) or v not in choices for v in values):
+                raise ValueError("Invalid policy choices")
+        if not policy["languages"]:
+            raise ValueError("Choose at least one language")
+        policy = {k: policy[k] for k in ("tone", "languages", "allowed_actions")}
+    with POLICY_LOCK:
+        with db() as c:
+            if policy is None:
+                c.execute("DELETE FROM policy_overrides WHERE brand=?", (brand,))
+            else:
+                c.execute("INSERT OR REPLACE INTO policy_overrides VALUES(?,?)", (brand, json.dumps(policy)))
+        if policy is None:
+            POLICY_OVERRIDES.pop(brand, None)
+        else:
+            POLICY_OVERRIDES[brand] = policy
 
 
 def start(ndr, key):
@@ -152,6 +206,8 @@ def start(ndr, key):
             greeting = agent.opening(ndr.get("reason_code"), lang)
             if "warm" in cfg.get("tone", "").lower():
                 greeting = {"en":"Hello! ", "hi":"नमस्ते! ", "hinglish":"Namaste! ", "ta":"வணக்கம்! "}[lang] + greeting
+            elif "formal" in cfg.get("tone", "").lower():
+                greeting = {"en":"Dear customer, ", "hi":"प्रिय ग्राहक, ", "hinglish":"Aadarniya customer, ", "ta":"அன்புள்ள வாடிக்கையாளரே, "}[lang] + greeting
             event(c, cid, "agent", greeting)
             return cid
 
@@ -279,11 +335,39 @@ def tick():
 
 
 def poll(key):
-    for page in client(key).pages():
-        if STOP.is_set():
-            return
-        for ndr in page:
-            start(ndr, key)
+    with SYNC_LOCK:
+        SYNC.update(state="syncing", last_started=time.time(), events_seen=0, pages_seen=0)
+    try:
+        for page in client(key).pages():
+            if STOP.is_set():
+                with SYNC_LOCK:
+                    SYNC["state"] = "stopped"
+                return
+            for ndr in page:
+                start(ndr, key)
+            with SYNC_LOCK:
+                SYNC["events_seen"] += len(page)
+                SYNC["pages_seen"] += 1
+    except (TMSError, OSError, ValueError):
+        with SYNC_LOCK:
+            SYNC.update(state="error", last_failure=time.time())
+        raise
+    with SYNC_LOCK:
+        SYNC.update(state="connected", last_success=time.time())
+
+
+def integration_status():
+    configured = bool(os.environ.get("TMS_API_KEY"))
+    with SYNC_LOCK:
+        sync = dict(SYNC)
+    with db() as c:
+        writes = {x["status"]: x["count"] for x in c.execute(
+            "SELECT status,COUNT(*) AS count FROM writes GROUP BY status")}
+        count = c.execute("SELECT COUNT(*) FROM conversations").fetchone()[0]
+    return {"mode": "demo" if DEMO else "sandbox", "configured": configured,
+            "sync": sync, "conversations": count,
+            "writes": {k: writes.get(k, 0) for k in ("done", "pending", "failed")},
+            "channel": "WhatsApp-style web chat"}
 
 
 def worker():
@@ -389,7 +473,19 @@ class Handler(BaseHTTPRequestHandler):
             if not post and path == "/api/conversations":
                 return self.send(200, listing(parse_qs(u.query)))
             if not post and path == "/api/policies":
-                return self.send(200, CONFIG)
+                return self.send(200, policies())
+            if not post and path == "/api/policy-settings":
+                return self.send(200, policy_settings())
+            if post and path == "/api/policies":
+                if not isinstance(body.get("policy"), dict):
+                    raise ValueError("Policy required")
+                save_policy(body.get("brand"), body["policy"])
+                return self.send(200, policy_settings())
+            if post and path == "/api/policies/reset":
+                save_policy(body.get("brand"))
+                return self.send(200, policy_settings())
+            if not post and path == "/api/integration":
+                return self.send(200, integration_status())
             channel = re.fullmatch(r"/api/channel/([a-f0-9]{32})", path)
             if channel:
                 cid = channel.group(1)
