@@ -1,1 +1,54 @@
-<!doctype html><title>Dellivery NDR Rescue</title>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Dellivery | NDR Rescue</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">D</div><div><strong>Dellivery</strong><small>OPERATIONS</small></div></div>
+    <div class="side-label">WORKSPACE</div>
+    <nav>
+      <button class="nav active" data-view="overview"><span data-icon="grid"></span> Overview</button>
+      <button class="nav" data-view="conversations"><span data-icon="chat"></span> Conversations</button>
+      <button class="nav" data-view="brands"><span data-icon="layers"></span> Brand policies</button>
+      <button class="nav" data-view="integration"><span data-icon="plug"></span> Integration</button>
+    </nav>
+    <div class="side-bottom"><div class="avatar">DO</div><div><strong>Delivery ops</strong><small>Rescue workspace</small></div></div>
+  </aside>
+  <main>
+    <header class="topbar"><div class="crumb">Workspace <span>/</span> <b id="crumb">NDR Rescue</b></div><div class="live"><i></i><span id="mode">Connecting</span></div></header>
+    <div class="content">
+      <section id="mainView">
+        <div class="heading"><div><div class="eyebrow">LAST-MILE OPERATIONS</div><h1 id="title">NDR Rescue</h1><p>Monitor failed deliveries and resolve customer requests in real time.</p></div><button id="refresh" class="outline"><span data-icon="refresh"></span> Refresh</button></div>
+        <div class="metrics" id="metrics"></div>
+        <div class="workspace">
+          <section class="panel queue">
+            <div class="panel-heading"><div><div class="eyebrow">SHIPMENT QUEUE</div><h2>Conversations <span class="count" id="count">0</span></h2></div></div>
+            <div class="filters"><input id="search" placeholder="Search AWB or brand" aria-label="Search shipments"><select id="status" aria-label="Filter status"><option value="">All statuses</option><option value="active">Active</option><option value="handoff">Human queue</option><option value="resolved">Resolved</option><option value="closed">Closed</option><option value="opted_out">Opted out</option><option value="write_pending">Write pending</option></select><select id="brand" aria-label="Filter brand"><option value="">All brands</option></select><select id="reason" aria-label="Filter reason"><option value="">All reasons</option><option value="CUSTOMER_NOT_REACHABLE">Unreachable</option><option value="ADDRESS_ISSUE">Address issue</option><option value="FUTURE_DELIVERY_REQUESTED">Later delivery</option><option value="CUSTOMER_REFUSED">Refused</option><option value="COD_NOT_READY">COD not ready</option></select></div>
+            <div class="table-wrap"><table><thead><tr><th>Shipment</th><th>Reason</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+            <div class="table-foot"><span id="foot">Loading shipments</span> <button id="more" class="outline hidden">Load more</button></div>
+          </section>
+          <section class="panel detail">
+            <div class="panel-heading detail-heading"><div><div class="eyebrow">CUSTOMER CHANNEL</div><h2 id="detailTitle">Conversation</h2></div><span id="detailStatus"></span></div>
+            <div class="tabs"><button class="tab selected" id="chatTab">Chat</button><button class="tab" id="timelineTab">Timeline</button></div>
+            <div id="chat" class="chat"></div>
+            <div id="timeline" class="timeline hidden"></div>
+            <div class="composer">
+              <div class="actions"><button id="takeover" class="outline">Take over</button><span id="owner">Agent handling</span></div>
+              <a id="channelLink" class="channel-link" target="_blank" rel="noopener">Open customer chat ↗</a>
+              <form id="sendForm"><input id="message" placeholder="Simulate a customer reply…" aria-label="Message"><button class="primary" type="submit">Send</button></form>
+              <small id="hint">Customer simulator · Messages update the shipment when confirmed.</small>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section id="infoView" class="hidden"></section>
+      <div id="error" role="alert" class="toast hidden"></div>
+    </div>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
