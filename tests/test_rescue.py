@@ -129,6 +129,23 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(self.app.row(c)["status"], "opted_out")
         self.assertFalse(any(x["kind"] == "agent" for x in self.app.messages(c)))
 
+    def test_policy_override_persists_and_resets(self):
+        policy = {"tone":"formal and concise", "languages":["en","hi"], "allowed_actions":["reattempt"]}
+        self.app.save_policy("Example", policy)
+        self.assertEqual(self.app.brand_config("Example")[0], ["reattempt"])
+        self.app.init()
+        self.assertEqual(self.app.policies()["Example"], policy)
+        self.app.save_policy("Example")
+        self.assertNotIn("Example", self.app.policies())
+
+    def test_policy_validation_and_integration_summary(self):
+        with self.assertRaises(ValueError):
+            self.app.save_policy("Example", {"tone":"warm and concise","languages":[],"allowed_actions":[]})
+        summary = self.app.integration_status()
+        self.assertIn("sync", summary)
+        self.assertEqual(summary["writes"]["done"], 0)
+        self.assertNotIn("api_key", summary)
+
 
 if __name__ == "__main__":
     unittest.main()
