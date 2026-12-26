@@ -1,5 +1,9 @@
 # Dellivery NDR Rescue
 
+**Live demo:** https://dellivery-ndr-rescue-y4ei.onrender.com/
+
+The public demo uses synthetic shipments and enables the evaluation endpoints. It runs on Render Free, which can sleep after inactivity. Demo data may reset on restart.
+
 A runnable last-mile rescue pilot with a WhatsApp-style web customer channel, an operations console and a Dellivery TMS adapter. The agent uses a local multilingual policy engine for English, Hinglish, Hindi and Tamil. It does not send customer data to an external language model.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the component diagram, data model and trade-offs.

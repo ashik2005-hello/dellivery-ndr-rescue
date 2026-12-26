@@ -12,6 +12,6 @@ services:
       - key: DEMO_MODE
         value: "1"
       - key: ENABLE_EVAL_HOOKS
-        value: "0"
+        value: "1"
       - key: DB_PATH
         value: /tmp/rescue.sqlite3
